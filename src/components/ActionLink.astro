@@ -1,0 +1,37 @@
+---
+/**
+ * A link with a trailing arrow that says where it goes:
+ *   → another page on this site
+ *   ↗ another website, or a file opened in the browser's own viewer
+ *   ↓ a file download
+ */
+interface Props {
+  href: string;
+  kind?: 'page' | 'external' | 'file' | 'download';
+  /** File name suggested to the browser for downloads. */
+  filename?: string;
+  /** MIME type of the linked file, e.g. 'application/pdf'. */
+  type?: string;
+  class?: string;
+}
+
+const { href, kind = 'page', filename, type, class: className } = Astro.props;
+const arrows = {
+  page: ['→', 'arrow-right'],
+  external: ['↗', 'arrow-external'],
+  file: ['↗', 'arrow-external'],
+  download: ['↓', 'arrow-down'],
+} as const;
+const [arrow, arrowClass] = arrows[kind];
+---
+
+<a
+  class:list={['action', className]}
+  href={href}
+  download={kind === 'download' ? (filename ?? '') : undefined}
+  type={type}
+  rel={kind === 'external' ? 'noopener' : undefined}
+  ><slot /><span class:list={['arrow', arrowClass]} aria-hidden="true">{arrow}</span>{
+    kind === 'external' && <span class="visually-hidden"> (external site)</span>
+  }</a
+>

@@ -1,0 +1,107 @@
+---
+import Base from '../layouts/Base.astro';
+import ActionLink from '../components/ActionLink.astro';
+import PublicationEntry from '../components/PublicationEntry.astro';
+import { site } from '../site.config';
+import { publications } from '../data/publications';
+import { contacts, contactsToRender } from '../lib/contact';
+import { absoluteUrl } from '../lib/url';
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: site.name,
+  url: absoluteUrl(),
+  description: site.bio,
+  knowsAbout: site.topics,
+  ...(contacts.length > 0 && { sameAs: contacts.map((c) => c.href) }),
+};
+---
+
+<Base jsonLd={jsonLd}>
+  <section id="about" class="hero container" aria-labelledby="name">
+    <h1 id="name">{site.name}</h1>
+    <p class="tagline">
+      {
+        site.tagline.split(' · ').map((part, i) => (
+          <>
+            {i > 0 && ' · '}
+            <span class="nowrap">{part}</span>
+          </>
+        ))
+      }
+    </p>
+    <p class="bio">{site.bio}</p>
+  </section>
+
+  <section id="research" class="section container" aria-labelledby="research-heading">
+    <h2 id="research-heading" class="section-heading">Selected Research</h2>
+    <div class="publications">
+      {publications.map((publication) => <PublicationEntry publication={publication} />)}
+    </div>
+  </section>
+
+  {
+    contactsToRender.length > 0 && (
+      <section id="contact" class="section container" aria-labelledby="contact-heading">
+        <h2 id="contact-heading" class="section-heading">Contact</h2>
+        <dl class="details">
+          {contactsToRender.map((c) => (
+            <div>
+              <dt>{c.label}</dt>
+              <dd>
+                {c.href ? (
+                  <ActionLink href={c.href} kind="external">
+                    {c.text}
+                  </ActionLink>
+                ) : (
+                  <span class="placeholder">Placeholder: add contact.{c.key} in src/site.config.ts</span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    )
+  }
+</Base>
+
+<style>
+  .hero {
+    padding-top: clamp(3.5rem, 2rem + 8vw, 8rem);
+  }
+
+  h1 {
+    font-size: var(--step-4);
+    line-height: 1.05;
+    letter-spacing: -0.035em;
+  }
+
+  .tagline {
+    margin-top: 0.875rem;
+    color: var(--muted);
+    font-size: var(--step-0);
+    letter-spacing: -0.005em;
+  }
+
+  .nowrap {
+    white-space: nowrap;
+  }
+
+  .bio {
+    max-width: var(--measure);
+    margin-top: clamp(1.75rem, 1.25rem + 2vw, 2.5rem);
+    font-size: var(--step-1);
+    line-height: 1.55;
+    letter-spacing: -0.011em;
+  }
+
+  .publications {
+    display: grid;
+    gap: clamp(2.5rem, 2rem + 2vw, 3.5rem);
+  }
+
+  .details :global(.action) {
+    font-weight: inherit;
+  }
+</style>

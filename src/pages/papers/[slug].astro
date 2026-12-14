@@ -1,0 +1,308 @@
+---
+import Base from '../../layouts/Base.astro';
+import ActionLink from '../../components/ActionLink.astro';
+import { publications, type Publication } from '../../data/publications';
+import {
+  bibtex,
+  downloadName,
+  formatAuthors,
+  formatDate,
+  fullTitle,
+  pagePath,
+  pdfHref,
+  pdfSize,
+  pdfUrl,
+} from '../../lib/publications';
+import { absoluteUrl, withBase } from '../../lib/url';
+import { site } from '../../site.config';
+
+export function getStaticPaths() {
+  return publications.map((publication) => ({
+    params: { slug: publication.slug },
+    props: { publication },
+  }));
+}
+
+interface Props {
+  publication: Publication;
+}
+
+const { publication: p } = Astro.props;
+const size = pdfSize(p); // also fails the build if the PDF is missing
+
+const details: { label: string; value: string; href?: string; external?: boolean }[] = [
+  { label: 'Authors', value: formatAuthors(p.authors) },
+  { label: 'Date', value: formatDate(p) },
+  ...(p.venue ? [{ label: 'Venue', value: p.venue }] : []),
+  ...(p.status ? [{ label: 'Status', value: p.status }] : []),
+  ...(p.pages ? [{ label: 'Pages', value: String(p.pages) }] : []),
+  ...(p.doi ? [{ label: 'DOI', value: p.doi, href: `https://doi.org/${p.doi}`, external: true }] : []),
+  { label: 'Permanent link', value: pdfUrl(p).replace(/^https?:\/\//, ''), href: pdfHref(p) },
+  ...(p.links ?? []).map((link) => ({
+    label: link.label,
+    value: link.text ?? link.url.replace(/^https?:\/\/(www\.)?/, ''),
+    href: link.url,
+    external: true,
+  })),
+];
+
+// schema.org/ScholarlyArticle for search engines.
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ScholarlyArticle',
+  headline: p.title,
+  name: fullTitle(p),
+  ...(p.subtitle && { alternativeHeadline: p.subtitle }),
+  author: p.authors.map((name) => ({
+    '@type': 'Person',
+    name,
+    ...(name === site.name && { url: absoluteUrl() }),
+  })),
+  datePublished: p.date,
+  abstract: p.abstract,
+  url: absoluteUrl(pagePath(p)),
+  ...(p.pages && { numberOfPages: p.pages }),
+  ...(p.doi && { sameAs: `https://doi.org/${p.doi}` }),
+  encoding: { '@type': 'MediaObject', contentUrl: pdfUrl(p), encodingFormat: 'application/pdf' },
+};
+
+// Google Scholar citation tags (Highwire Press format).
+const citationDate = p.date.replaceAll('-', '/');
+---
+
+<Base
+  title={p.title}
+  description={p.description}
+  path={pagePath(p)}
+  type="article"
+  jsonLd={jsonLd}
+>
+  <Fragment slot="head">
+    <meta name="citation_title" content={fullTitle(p)} />
+    {p.authors.map((author) => <meta name="citation_author" content={author} />)}
+    <meta name="citation_publication_date" content={citationDate} />
+    <meta name="citation_pdf_url" content={pdfUrl(p)} />
+    <meta name="citation_abstract_html_url" content={absoluteUrl(pagePath(p))} />
+    {p.doi && <meta name="citation_doi" content={p.doi} />}
+    <meta property="article:published_time" content={p.date} />
+  </Fragment>
+
+  <article class="paper container" aria-labelledby="paper-title">
+    <header class="paper-header">
+      <p class="meta eyebrow">
+        <a class="back" href={`${withBase('')}#research`}>Research</a>
+        <span aria-hidden="true">·</span>
+        <span>{formatDate(p)}</span>
+      </p>
+      <h1 id="paper-title">{p.title}</h1>
+      {p.subtitle && <p class="subtitle">{p.subtitle}</p>}
+      <p class="authors">{formatAuthors(p.authors)}</p>
+      <ul class="actions" aria-label="Paper">
+        <li><ActionLink href={pdfHref(p)} kind="file" type="application/pdf">Open PDF</ActionLink></li>
+        <li>
+          <ActionLink href={pdfHref(p)} kind="download" filename={downloadName(p)} type="application/pdf"
+            >Download PDF</ActionLink
+          ><span class="meta size">{size}</span>
+        </li>
+      </ul>
+    </header>
+
+    <section class="block" aria-labelledby="abstract-heading">
+      <h2 id="abstract-heading" class="section-heading">Abstract</h2>
+      <p class="abstract">{p.abstract}</p>
+    </section>
+
+    <section class="block viewer-block" aria-labelledby="viewer-heading" data-viewer hidden>
+      <h2 id="viewer-heading" class="section-heading">Paper</h2>
+      <div class="viewer" data-src={`${pdfHref(p)}#view=FitH`} data-title={`PDF of “${p.title}”`}></div>
+    </section>
+
+    <section class="block" aria-labelledby="details-heading">
+      <h2 id="details-heading" class="section-heading">Details</h2>
+      <dl class="details">
+        {
+          details.map((d) => (
+            <div>
+              <dt>{d.label}</dt>
+              <dd>
+                {d.href ? (
+                  d.external ? (
+                    <ActionLink href={d.href} kind="external" class="plain">
+                      {d.value}
+                    </ActionLink>
+                  ) : (
+                    <a href={d.href}>{d.value}</a>
+                  )
+                ) : (
+                  d.value
+                )}
+              </dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <section class="block" aria-labelledby="cite-heading">
+      <h2 id="cite-heading" class="section-heading">Cite</h2>
+      <div class="bibtex">
+        <pre id="bibtex" tabindex="0" role="region" aria-label="BibTeX citation"><code>{bibtex(p)}</code></pre>
+        <button type="button" class="copy" data-copy="bibtex" hidden>Copy BibTeX</button>
+        <span class="copy-status visually-hidden" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+  </article>
+</Base>
+
+<script>
+  // Inline PDF viewer: only on larger screens with a mouse or trackpad, and only if the
+  // browser can display PDFs itself. Phones and tablets open the PDF in their own,
+  // better viewer through the "Open PDF" link instead.
+  const block = document.querySelector<HTMLElement>('[data-viewer]');
+  const slot = block?.querySelector<HTMLElement>('.viewer');
+  const wide = window.matchMedia('(min-width: 56rem) and (pointer: fine)');
+  if (block && slot && navigator.pdfViewerEnabled && wide.matches) {
+    const frame = document.createElement('iframe');
+    frame.src = slot.dataset.src ?? '';
+    frame.title = slot.dataset.title ?? 'PDF';
+    frame.loading = 'lazy';
+    slot.append(frame);
+    block.hidden = false;
+  }
+
+  // Copy-to-clipboard for the BibTeX entry.
+  const button = document.querySelector<HTMLButtonElement>('[data-copy]');
+  const status = document.querySelector<HTMLElement>('.copy-status');
+  if (button && navigator.clipboard) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const show = (label: string, message: string, ms: number) => {
+      clearTimeout(timer);
+      button.textContent = label;
+      if (status) status.textContent = message;
+      timer = setTimeout(() => {
+        button.textContent = 'Copy BibTeX';
+        if (status) status.textContent = '';
+      }, ms);
+    };
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      const text = document.getElementById(button.dataset.copy ?? '')?.textContent ?? '';
+      try {
+        await navigator.clipboard.writeText(text);
+        show('Copied', 'BibTeX copied to clipboard', 2000);
+      } catch {
+        show(
+          'Copy failed — select the text instead',
+          'Copy failed. Select the BibTeX text and copy it manually.',
+          6000,
+        );
+      }
+    });
+  }
+</script>
+
+<style>
+  .paper-header {
+    padding-top: clamp(2.5rem, 1.5rem + 5vw, 5.5rem);
+    max-width: 40rem;
+  }
+
+  .back {
+    color: var(--muted);
+  }
+
+  .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  h1 {
+    margin-top: 1.25rem;
+    font-size: clamp(2rem, 1.5rem + 2.6vw, 2.875rem);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+
+  .subtitle {
+    margin-top: 0.75rem;
+    color: var(--muted);
+    font-size: clamp(1.1875rem, 1.05rem + 0.6vw, 1.4375rem);
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+  }
+
+  .authors {
+    margin-top: 1.5rem;
+  }
+
+  .actions {
+    margin-top: 2rem;
+    align-items: baseline;
+  }
+
+  .size {
+    margin-left: 0.5rem;
+  }
+
+  .block {
+    padding-top: clamp(3rem, 2.25rem + 3vw, 4.5rem);
+  }
+
+  .block .section-heading {
+    margin-bottom: 1.5rem;
+  }
+
+  .abstract {
+    max-width: var(--measure);
+    hyphens: auto;
+  }
+
+  .viewer :global(iframe) {
+    display: block;
+    width: 100%;
+    height: min(85vh, 68rem);
+    border: 1px solid var(--rule);
+    background: #fff;
+  }
+
+  .details :global(.plain) {
+    font-weight: inherit;
+  }
+
+  .bibtex {
+    position: relative;
+  }
+
+  pre {
+    padding: 1.125rem 1.25rem;
+    overflow-x: auto;
+    white-space: pre;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: #fff;
+    font-family: var(--mono);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    tab-size: 2;
+  }
+
+  .copy {
+    margin-top: 0.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--step--1);
+    font-weight: 550;
+    text-decoration: underline;
+    text-decoration-color: var(--rule-strong);
+    text-underline-offset: 0.22em;
+    cursor: pointer;
+  }
+
+  .copy:hover {
+    text-decoration-color: currentColor;
+  }
+</style>

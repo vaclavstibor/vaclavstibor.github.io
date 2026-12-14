@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+.astro/
+
+# Logs and OS files
+npm-debug.log*
+.DS_Store
+
+# Environment
+.env
+.env.*
+
+# Local dev container setup (includes an SSH private key in .devcontainer/ssh/)
+.devcontainer/
+id_rsa*
+id_ed25519*
+*.pem
+
+# Private working files: this repository is public when hosted on GitHub Pages (Free plan)
+.claude/
+notes/
+prompt.txt

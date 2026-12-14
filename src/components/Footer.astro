@@ -1,0 +1,26 @@
+---
+import { site } from '../site.config';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container inner">
+    <p class="meta">© {year} {site.name}</p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    margin-top: var(--section-space);
+  }
+
+  .inner {
+    padding-block: 1.75rem 2.5rem;
+  }
+
+  .inner p {
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--rule);
+  }
+</style>

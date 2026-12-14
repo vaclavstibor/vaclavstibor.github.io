@@ -1,0 +1,66 @@
+---
+import { site } from '../site.config';
+import { contactsToRender } from '../lib/contact';
+import { withBase } from '../lib/url';
+
+const home = withBase('');
+const nav = [
+  { label: 'About', href: `${home}#about` },
+  { label: 'Research', href: `${home}#research` },
+  // The Contact section only exists once something is filled in under `contact` in site.config.ts.
+  ...(contactsToRender.length ? [{ label: 'Contact', href: `${home}#contact` }] : []),
+];
+---
+
+<header class="site-header">
+  <div class="container inner">
+    <a class="wordmark" href={home}>{site.name}</a>
+    <nav aria-label="Main">
+      <ul>
+        {
+          nav.map((item) => (
+            <li>
+              <a href={item.href}>{item.label}</a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem 2rem;
+    padding-block: clamp(1.25rem, 1rem + 1vw, 1.75rem);
+  }
+
+  .wordmark {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+  }
+
+  ul {
+    display: flex;
+    gap: clamp(1.125rem, 0.75rem + 1.5vw, 1.75rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  nav a {
+    color: var(--muted);
+    font-size: 0.9375rem;
+    text-decoration: none;
+  }
+
+  nav a:hover {
+    color: var(--text);
+  }
+</style>
