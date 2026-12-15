@@ -5,7 +5,7 @@
  */
 interface Props {
   items: (string | false | undefined | null | 0)[];
-  /** Items shown slightly stronger, e.g. 'Accepted'. */
+  /** Items highlighted in soft green, e.g. 'Accepted'. */
   emphasis?: string[];
   /** Accessible name of the list. */
   label?: string;
@@ -49,8 +49,9 @@ const tags = items.filter((item): item is string => Boolean(item));
   }
 
   .tag.strong {
-    border-color: var(--rule-strong);
-    color: var(--text);
-    font-weight: 550;
+    border-color: rgb(52 168 83 / 0.28);
+    background: rgb(52 168 83 / 0.08);
+    color: #2c6a3c;
+    font-weight: 500;
   }
 </style>

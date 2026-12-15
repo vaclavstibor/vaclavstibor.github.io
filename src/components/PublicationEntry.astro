@@ -3,7 +3,7 @@ import ActionLink from './ActionLink.astro';
 import Tags from './Tags.astro';
 import Tba from './Tba.astro';
 import type { Publication } from '../data/publications';
-import { downloadName, formatAuthors, formatDate, hasPage, pageHref, pdfHref, year } from '../lib/publications';
+import { formatAuthors, formatDate, hasPage, pageHref, pdfHref, year } from '../lib/publications';
 
 interface Props {
   publication: Publication;
@@ -56,13 +56,7 @@ const hasActions = Boolean(paged || pdf || links.length);
           )}
           {pdf && (
             <li>
-              {p.pdf && paged ? (
-                <ActionLink href={pdf} kind="download" filename={downloadName(paged)} type="application/pdf"
-                  >PDF</ActionLink
-                >
-              ) : (
-                <ActionLink href={pdf} kind="file" type="application/pdf">PDF</ActionLink>
-              )}
+              <ActionLink href={pdf} kind="file" type="application/pdf">PDF</ActionLink>
             </li>
           )}
           {links.map((link) => (

@@ -12,7 +12,7 @@ export interface ContactEntry {
 /** 'github.com/username'; a Google Scholar profile URL is long and opaque, so just 'Profile'. */
 function displayText(href: string): string {
   if (/^https?:\/\/scholar\.google\./.test(href)) return 'Profile';
-  return href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  return decodeURI(href).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 }
 
 const all: ContactEntry[] = (Object.keys(site.contact) as ContactKey[]).map((key) => {

@@ -51,7 +51,7 @@ export const site = {
    */
   contact: {
     github: 'https://github.com/vaclavstibor',
-    linkedin: '', // e.g. 'https://www.linkedin.com/in/username'
+    linkedin: 'https://www.linkedin.com/in/v%C3%A1clav-stibor-a26892293',
     scholar: 'https://scholar.google.com/citations?user=HN_qew8AAAAJ&hl=en',
   },
 } as const;
