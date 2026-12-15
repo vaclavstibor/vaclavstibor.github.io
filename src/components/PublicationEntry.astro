@@ -1,47 +1,105 @@
 ---
 import ActionLink from './ActionLink.astro';
+import Tags from './Tags.astro';
+import Tba from './Tba.astro';
 import type { Publication } from '../data/publications';
-import {
-  downloadName,
-  formatAuthors,
-  formatDate,
-  pageHref,
-  pdfHref,
-  pdfSize,
-  year,
-} from '../lib/publications';
+import { downloadName, formatAuthors, formatDate, hasPage, pageHref, pdfHref, year } from '../lib/publications';
 
 interface Props {
   publication: Publication;
+  /** Unique id for the heading. */
+  id: string;
 }
 
-const { publication: p } = Astro.props;
-const headingId = `pub-${p.slug}`;
-const meta = [formatDate(p), p.venue, p.status, p.pages && `${p.pages} pages`, `PDF, ${pdfSize(p)}`].filter(
-  Boolean,
-);
+const { publication: p, id } = Astro.props;
+const paged = hasPage(p) ? p : undefined;
+const pdf = pdfHref(p);
+const tags = [
+  p.kind,
+  p.date && formatDate({ date: p.date }),
+  p.location,
+  p.status,
+  p.pages && `${p.pages} pages`,
+  ...(p.tags ?? []),
+];
+const links = p.links ?? [];
+const hasActions = Boolean(paged || pdf || links.length);
 ---
 
-<article class="entry" aria-labelledby={headingId}>
-  <p class="year meta" aria-hidden="true">{year(p)}</p>
+<article class="entry" aria-labelledby={id}>
+  <p class="year meta" aria-hidden="true">{p.date ? year({ date: p.date }) : 'TBA'}</p>
   <div class="body">
-    <h3 id={headingId} class="title">
-      <a href={pageHref(p)}>{p.title}</a>
+    <h3 id={id} class:list={['title', { pending: !p.title }]}>
+      {paged ? <a href={pageHref(paged)}>{p.title}</a> : (p.title ?? <Fragment>Title <Tba /></Fragment>)}
     </h3>
     {p.subtitle && <p class="subtitle">{p.subtitle}</p>}
-    <p class="authors">{formatAuthors(p.authors)}</p>
-    <p class="description">{p.description}</p>
-    <p class="meta">{meta.join(' · ')}</p>
-    <ul class="actions" aria-label={`${p.title}: links`}>
-      <li><ActionLink href={pageHref(p)}>Read paper</ActionLink></li>
-      <li>
-        <ActionLink href={pdfHref(p)} kind="download" filename={downloadName(p)} type="application/pdf"
-          >Download PDF</ActionLink
-        >
-      </li>
-    </ul>
+    <p class="authors">{p.authors?.length ? formatAuthors(p.authors) : <Fragment>Authors <Tba /></Fragment>}</p>
+    {p.venue && <p class="meta venue">{p.venue}</p>}
+    <Tags class="facts" items={tags} emphasis={p.status ? [p.status] : []} label="Details" />
+    {
+      p.abstract && (
+        <div class="abstract" data-clamp>
+          <p id={`${id}-abstract`} class="abstract-text">{p.abstract}</p>
+          <button type="button" class="more" aria-controls={`${id}-abstract`} aria-expanded="false" hidden>
+            Show more
+          </button>
+        </div>
+      )
+    }
+    {
+      hasActions ? (
+        <ul class="actions" aria-label={`${p.title ?? 'Entry'}: links`}>
+          {paged && (
+            <li>
+              <ActionLink href={pageHref(paged)}>Details</ActionLink>
+            </li>
+          )}
+          {pdf && (
+            <li>
+              {p.pdf && paged ? (
+                <ActionLink href={pdf} kind="download" filename={downloadName(paged)} type="application/pdf"
+                  >PDF</ActionLink
+                >
+              ) : (
+                <ActionLink href={pdf} kind="file" type="application/pdf">PDF</ActionLink>
+              )}
+            </li>
+          )}
+          {links.map((link) => (
+            <li>
+              <ActionLink href={link.url} kind="external">{link.label}</ActionLink>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="meta link-tba">
+          Link <Tba />
+        </p>
+      )
+    }
   </div>
 </article>
+
+<script>
+  // Abstracts start collapsed to a few lines; "Show more" expands them. Without
+  // JavaScript they are shown in full.
+  for (const box of document.querySelectorAll<HTMLElement>('[data-clamp]')) {
+    const text = box.querySelector<HTMLElement>('.abstract-text');
+    const button = box.querySelector<HTMLButtonElement>('.more');
+    if (!text || !button) continue;
+    box.classList.add('clamped');
+    if (text.scrollHeight <= text.clientHeight + 1) {
+      box.classList.remove('clamped');
+      continue;
+    }
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const expanded = box.classList.toggle('clamped') === false;
+      button.setAttribute('aria-expanded', String(expanded));
+      button.textContent = expanded ? 'Show less' : 'Show more';
+    });
+  }
+</script>
 
 <style>
   .entry {
@@ -71,6 +129,10 @@ const meta = [formatDate(p), p.venue, p.status, p.pages && `${p.pages} pages`, `
     text-decoration-color: var(--rule-strong);
   }
 
+  .title.pending {
+    color: var(--muted);
+  }
+
   .subtitle {
     color: var(--muted);
     font-size: var(--step-1);
@@ -83,19 +145,55 @@ const meta = [formatDate(p), p.venue, p.status, p.pages && `${p.pages} pages`, `
     font-size: var(--step--1);
   }
 
-  .description {
-    margin-top: 0.75rem;
-  }
-
-  .meta {
+  .venue {
     margin-top: 0.25rem;
   }
 
-  .actions {
+  .entry :global(.facts) {
+    margin-top: 0.5rem;
+  }
+
+  .abstract {
+    margin-top: 0.75rem;
+  }
+
+  .abstract-text {
+    font-size: var(--step-0);
+    hyphens: auto;
+  }
+
+  .abstract.clamped .abstract-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
+  }
+
+  .more {
+    margin-top: 0.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: var(--step--1);
+    text-decoration: underline;
+    text-decoration-color: var(--rule-strong);
+    text-underline-offset: 0.22em;
+    cursor: pointer;
+  }
+
+  .more:hover {
+    color: var(--text);
+  }
+
+  .actions,
+  .link-tba {
     margin-top: 1rem;
   }
 
-  /* The year gets its own column on wider screens; on phones the date in the metadata line is enough. */
+  /* The year gets its own column on wider screens; on phones the date tag is enough. */
   .year {
     display: none;
   }

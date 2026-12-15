@@ -6,7 +6,7 @@ import { withBase } from '../lib/url';
 const home = withBase('');
 const nav = [
   { label: 'About', href: `${home}#about` },
-  { label: 'Research', href: `${home}#research` },
+  { label: 'Contributions', href: `${home}#research` },
   // The Contact section only exists once something is filled in under `contact` in site.config.ts.
   ...(contactsToRender.length ? [{ label: 'Contact', href: `${home}#contact` }] : []),
 ];

@@ -2,17 +2,22 @@
 import Base from '../layouts/Base.astro';
 import ActionLink from '../components/ActionLink.astro';
 import PublicationEntry from '../components/PublicationEntry.astro';
+import Tba from '../components/Tba.astro';
+import Tags from '../components/Tags.astro';
 import { site } from '../site.config';
 import { publications } from '../data/publications';
+import { sortedPublications } from '../lib/publications';
 import { contacts, contactsToRender } from '../lib/contact';
 import { absoluteUrl } from '../lib/url';
+
+const entries = sortedPublications(publications);
 
 const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'Person',
   name: site.name,
   url: absoluteUrl(),
-  description: site.bio,
+  description: site.bio === 'TBA' ? site.description : site.bio,
   knowsAbout: site.topics,
   ...(contacts.length > 0 && { sameAs: contacts.map((c) => c.href) }),
 };
@@ -21,23 +26,22 @@ const jsonLd = {
 <Base jsonLd={jsonLd}>
   <section id="about" class="hero container" aria-labelledby="name">
     <h1 id="name">{site.name}</h1>
-    <p class="tagline">
-      {
-        site.tagline.split(' · ').map((part, i) => (
-          <>
-            {i > 0 && ' · '}
-            <span class="nowrap">{part}</span>
-          </>
-        ))
-      }
-    </p>
-    <p class="bio">{site.bio}</p>
+    {
+      site.tagline === 'TBA' ? (
+        <p class="tagline"><Tba /></p>
+      ) : (
+        <Tags class="tagline" items={[...site.tagline]} label="Research areas" />
+      )
+    }
+    <p class="bio">{site.bio === 'TBA' ? <Tba /> : site.bio}</p>
   </section>
 
   <section id="research" class="section container" aria-labelledby="research-heading">
-    <h2 id="research-heading" class="section-heading">Selected Research</h2>
+    <h2 id="research-heading" class="section-heading">Contributions</h2>
     <div class="publications">
-      {publications.map((publication) => <PublicationEntry publication={publication} />)}
+      {
+        entries.map((publication, i) => <PublicationEntry publication={publication} id={`entry-${i + 1}`} />)
+      }
     </div>
   </section>
 
@@ -77,15 +81,11 @@ const jsonLd = {
     letter-spacing: -0.035em;
   }
 
-  .tagline {
+  .hero :global(.tagline) {
     margin-top: 0.875rem;
     color: var(--muted);
     font-size: var(--step-0);
     letter-spacing: -0.005em;
-  }
-
-  .nowrap {
-    white-space: nowrap;
   }
 
   .bio {

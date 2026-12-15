@@ -25,11 +25,20 @@ export const site = {
   /** Language of the page content (BCP 47). */
   lang: 'en',
 
-  /** One line under the name in the hero. */
-  tagline: 'Computer Science · Machine Learning · Recommender Systems',
+  /**
+   * Under the name in the hero: 'TBA' (shown as "to be announced") or a list
+   * of areas shown as tags, e.g. ['Machine Learning', 'Recommender Systems'].
+   */
+  tagline: 'TBA' as 'TBA' | readonly string[],
 
-  /** Short introduction in the hero; also the default meta description. */
-  bio: 'I work on machine learning and recommender systems, with a particular interest in interpretable models, sparse autoencoders, and user-controllable AI systems.',
+  /**
+   * Short introduction in the hero; also the default meta description and the
+   * schema.org description, unless it is 'TBA' (then `description` is used).
+   */
+  bio: 'TBA',
+
+  /** Meta description of the home page while `bio` is 'TBA'. */
+  description: 'Research papers by Václav Stibor.',
 
   /** Research areas, used for structured data (schema.org `knowsAbout`). */
   topics: ['Computer Science', 'Machine Learning', 'Recommender Systems'],
@@ -43,7 +52,7 @@ export const site = {
   contact: {
     github: 'https://github.com/vaclavstibor',
     linkedin: '', // e.g. 'https://www.linkedin.com/in/username'
-    scholar: '', // e.g. 'https://scholar.google.com/citations?user=…'
+    scholar: 'https://scholar.google.com/citations?user=HN_qew8AAAAJ&hl=en',
   },
 } as const;
 

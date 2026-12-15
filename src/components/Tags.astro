@@ -1,0 +1,56 @@
+---
+/**
+ * Short facts shown as quiet chips instead of a separator-joined line,
+ * e.g. date, location, page count. Empty items are skipped.
+ */
+interface Props {
+  items: (string | false | undefined | null | 0)[];
+  /** Items shown slightly stronger, e.g. 'Accepted'. */
+  emphasis?: string[];
+  /** Accessible name of the list. */
+  label?: string;
+  class?: string;
+}
+
+const { items, emphasis = [], label, class: className } = Astro.props;
+const tags = items.filter((item): item is string => Boolean(item));
+---
+
+{
+  tags.length > 0 && (
+    <ul class:list={['tags', className]} aria-label={label}>
+      {tags.map((tag) => (
+        <li class:list={['tag', { strong: emphasis.includes(tag) }]}>{tag}</li>
+      ))}
+    </ul>
+  )
+}
+
+<style>
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tag {
+    padding: 0.0625rem 0.625rem;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .tag.strong {
+    border-color: var(--rule-strong);
+    color: var(--text);
+    font-weight: 550;
+  }
+</style>

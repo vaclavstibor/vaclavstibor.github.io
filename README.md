@@ -58,35 +58,40 @@ Empty entries are simply left out of the built site. The **Contact** section and
 item appear once at least one contact entry is filled in. While `npm run dev` runs, missing entries
 are shown as dashed placeholders, and `npm run build` ends with a warning listing them.
 
-## Adding a publication
+## Adding a contribution
 
-1. Copy the PDF to `public/papers/` with a short, descriptive, permanent file name, e.g.
-   `public/papers/fine-grained-user-control.pdf`.
-2. Add an entry at the **top** of the list in `src/data/publications.ts`:
+Everything under **Contributions** comes from the `publications` list in
+`src/data/publications.ts`. Write entries in any order: the home page sorts them newest first, and
+every entry is shown in the same format (title, authors, venue, tags, collapsed abstract, links).
+Anything left out is shown as "TBA".
 
-   ```ts
-   {
-     slug: 'fine-grained-user-control',            // page URL: /papers/fine-grained-user-control/
-     title: '…',
-     subtitle: '…',                                // optional
-     authors: ['…', 'Václav Stibor', '…'],         // exactly as on the paper, in order
-     date: '2027-03-01',                           // as printed on the paper (YYYY-MM-DD, YYYY-MM or YYYY)
-     description: 'One sentence for the home page.',
-     abstract: '…',
-     pdf: 'papers/fine-grained-user-control.pdf',
-     pages: 12,                                    // optional
-     venue: '…',                                   // optional, only if real
-     status: 'Preprint',                           // optional, only if real
-     doi: '10.5281/zenodo.…',                      // optional, e.g. after archiving on Zenodo
-     links: [{ label: 'Code', url: 'https://github.com/…' }],  // optional
-   },
-   ```
+```ts
+{
+  slug: 'fine-grained-user-control',            // optional: own page at /papers/fine-grained-user-control/
+  kind: 'Bachelor thesis',                      // optional tag; leave out for a paper
+  title: '…',
+  subtitle: '…',                                // optional
+  authors: ['…', 'Václav Stibor', '…'],         // exactly as on the work, in order
+  date: '2027-03-01',                           // YYYY-MM-DD, YYYY-MM or YYYY; leave out while unknown
+  abstract: '…',
+  pdf: 'papers/fine-grained-user-control.pdf',  // PDF hosted here (file in public/papers/), or
+  pdfUrl: 'https://…',                          // PDF hosted elsewhere
+  pages: 12,                                    // optional
+  venue: '…',                                   // conference, or university for a thesis
+  location: 'Prague, Czech Republic',           // optional
+  status: 'Accepted',                           // optional, only if real
+  doi: '10.1145/…',                             // optional
+  booktitle: '…', pageRange: '1--4', publisher: 'ACM',   // optional, for the BibTeX entry
+  links: [{ label: 'Code', url: 'https://github.com/…' }],  // optional
+},
+```
 
-3. Run `npm run build`. The home page entry, the paper page, the sitemap, the Google Scholar
-   `citation_*` tags, schema.org data and the BibTeX entry are all generated from that object.
-   If the PDF file is missing, the build stops and names the expected path.
-
-All fields are documented in the `Publication` interface at the top of the file.
+An entry with a `slug` needs title, authors, date and abstract; it gets its own page with the
+abstract, details, Google Scholar `citation_*` tags, schema.org data and a BibTeX entry, and appears
+in the sitemap. Without a `slug` (e.g. accepted work that is not public yet) it is listed on the home
+page only. An entry without a `date` stays directly below the entry written before it. If a `pdf`
+file is missing, the build stops and names the expected path. All fields are documented in the
+`Publication` interface at the top of the file.
 
 ## Deployment (GitHub Pages)
 

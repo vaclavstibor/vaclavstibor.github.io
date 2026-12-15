@@ -14,10 +14,26 @@ function dateParts(date: string) {
   return { year, month, day };
 }
 
-export const year = (p: Publication) => dateParts(p.date).year;
+/** An entry with its own page: these fields are then required. */
+export type PagedPublication = Publication &
+  Required<Pick<Publication, 'slug' | 'title' | 'authors' | 'date' | 'abstract'>>;
+
+/** Whether the entry gets its own page; stops the build if a required field is missing. */
+export function hasPage(p: Publication): p is PagedPublication {
+  if (!p.slug) return false;
+  const missing = (['title', 'authors', 'date', 'abstract'] as const).filter((k) => !p[k]?.length);
+  if (missing.length) {
+    throw new Error(`Publication "${p.slug}" has a slug but no ${missing.join(', ')} (src/data/publications.ts).`);
+  }
+  return true;
+}
+
+type Dated = { date: string };
+
+export const year = (p: Dated) => dateParts(p.date).year;
 
 /** 'November 16, 2026', 'November 2026' or '2026', depending on how precise the date is. */
-export function formatDate(p: Publication): string {
+export function formatDate(p: Dated): string {
   const { year, month, day } = dateParts(p.date);
   if (!month) return String(year);
   if (!day) return `${MONTHS[month - 1]} ${year}`;
@@ -30,25 +46,50 @@ export function formatAuthors(authors: string[]): string {
   return `${authors.slice(0, -1).join(', ')}, and ${authors.at(-1)}`;
 }
 
-export const fullTitle = (p: Publication) => (p.subtitle ? `${p.title}: ${p.subtitle}` : p.title);
+export const fullTitle = (p: PagedPublication) => (p.subtitle ? `${p.title}: ${p.subtitle}` : p.title);
 
-export const pagePath = (p: Publication) => `papers/${p.slug}/`;
-export const pageHref = (p: Publication) => withBase(pagePath(p));
-export const pdfHref = (p: Publication) => withBase(p.pdf);
-export const pdfUrl = (p: Publication) => absoluteUrl(p.pdf);
+export const pagePath = (p: PagedPublication) => `papers/${p.slug}/`;
+export const pageHref = (p: PagedPublication) => withBase(pagePath(p));
+
+/** Link to the PDF: the copy on this site, else the external one; undefined if neither. */
+export const pdfHref = (p: Publication) => (p.pdf ? withBase(p.pdf) : p.pdfUrl);
+/** Absolute URL of the PDF, for metadata. */
+export const pdfUrl = (p: Publication) => (p.pdf ? absoluteUrl(p.pdf) : p.pdfUrl);
+
+/**
+ * All entries, newest first. An entry without a date sorts with the entry
+ * written before it, so it stays directly below it.
+ */
+export function sortedPublications(list: Publication[]): Publication[] {
+  let previous = '9999';
+  return list
+    .map((p) => {
+      previous = p.date ?? previous;
+      return { p, key: previous };
+    })
+    .sort((a, b) => b.key.localeCompare(a.key))
+    .map(({ p }) => p);
+}
+
+/** Meta description of the entry's page: `description`, else the abstract's first sentence. */
+export function metaDescription(p: PagedPublication): string {
+  if (p.description) return p.description;
+  const first = p.abstract.match(/^.*?[.!?](\s|$)/)?.[0].trim() ?? p.abstract;
+  return first.length > 200 ? `${first.slice(0, 197).trimEnd()}…` : first;
+}
 
 /** File name offered by the Download action, e.g. 'Stibor-2026-The-Answer-Was-Already-There.pdf'. */
-export function downloadName(p: Publication): string {
+export function downloadName(p: PagedPublication): string {
   const lastName = (p.authors[0] ?? '').split(' ').at(-1) ?? '';
   const title = p.title.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
   return `${[lastName, year(p), title].filter(Boolean).join('-')}.pdf`;
 }
 
 /**
- * Size of the PDF in public/, e.g. '503 KB'. Stops the build with a clear
- * message if the file is missing, so a broken paper link can never ship.
+ * Size of the PDF hosted in public/, e.g. '503 KB'. Stops the build with a
+ * clear message if the file is missing, so a broken paper link can never ship.
  */
-export function pdfSize(p: Publication): string {
+export function pdfSize(p: Publication & { pdf: string }): string {
   const file = join(process.cwd(), 'public', p.pdf);
   let bytes: number;
   try {
@@ -75,7 +116,7 @@ const protectCase = (title: string) =>
   );
 
 /** BibTeX entry built only from the publication's own metadata. */
-export function bibtex(p: Publication): string {
+export function bibtex(p: PagedPublication): string {
   const { year, month } = dateParts(p.date);
   const firstAuthorLast = (p.authors[0] ?? 'anon').split(' ').at(-1) ?? 'anon';
   const firstWord =
@@ -96,11 +137,27 @@ export function bibtex(p: Publication): string {
     ['year', `{${year}}`],
   ];
   if (month) fields.push(['month', BIBTEX_MONTHS[month - 1]]);
-  if (p.venue) fields.push(['howpublished', `{${escapeTex(p.venue)}}`]);
+
+  // Conference paper, thesis, or anything else.
+  let type = 'misc';
+  const kind = p.kind?.toLowerCase() ?? '';
+  if (p.booktitle) {
+    type = 'inproceedings';
+    fields.push(['booktitle', `{${escapeTex(p.booktitle)}}`]);
+    if (p.pageRange) fields.push(['pages', `{${p.pageRange}}`]);
+    if (p.publisher) fields.push(['publisher', `{${escapeTex(p.publisher)}}`]);
+  } else if (kind.includes('thesis')) {
+    type = 'mastersthesis'; // the usual BibTeX type for non-PhD theses; `type` gives the degree
+    fields.push(['type', `{${escapeTex(p.kind ?? '')}}`]);
+    if (p.venue) fields.push(['school', `{${escapeTex(p.venue)}}`]);
+  } else if (p.venue) {
+    fields.push(['howpublished', `{${escapeTex(p.venue)}}`]);
+  }
   if (p.doi) fields.push(['doi', `{${p.doi}}`]);
-  fields.push(['url', `{${pdfUrl(p)}}`]);
+  const url = p.pdf ? pdfUrl(p) : p.doi ? undefined : (p.links?.[0]?.url ?? pdfUrl(p));
+  if (url) fields.push(['url', `{${url}}`]);
 
   const width = Math.max(...fields.map(([name]) => name.length));
   const body = fields.map(([name, value]) => `  ${name.padEnd(width)} = ${value}`).join(',\n');
-  return `@misc{${key},\n${body}\n}`;
+  return `@${type}{${key},\n${body}\n}`;
 }
